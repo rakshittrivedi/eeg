@@ -50,6 +50,13 @@ data/processed/
 *.onnx
 
 # =====================================
+# RL CHECKPOINT FILES
+# =====================================
+
+# Large RL checkpoint files (>10MB) — excluded per Requirement 15.5
+outputs/models/rl/*.pth
+
+# =====================================
 # REPORTS
 # =====================================
 
