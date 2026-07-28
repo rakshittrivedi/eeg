@@ -198,7 +198,12 @@ PIPELINE = [
     "Evaluation"
     )
 
-    ]
+]
+
+if config.RL_CONFIG.get("RL_ENABLED", False):
+    PIPELINE.append(
+        ("src/rl_train.py", "RL Agent Training")
+    )
 
 # -------------------------
 # MAIN

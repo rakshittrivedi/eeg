@@ -1,10 +1,9 @@
 """
 RL Agents package for Parkinson's Disease EEG classification.
-
-Implements three reinforcement learning algorithms:
-    - DQN  (Deep Q-Network)
-    - PPO  (Proximal Policy Optimization)
-    - A3C  (Asynchronous Advantage Actor-Critic)
-
-All agents conform to the RLAgent abstract interface defined in src/rl_agent.py.
 """
+
+from rl_agents.a3c_agent import A3CAgent
+from rl_agents.dqn_agent import DQNAgent
+from rl_agents.ppo_agent import PPOAgent
+
+__all__ = ["DQNAgent", "PPOAgent", "A3CAgent"]

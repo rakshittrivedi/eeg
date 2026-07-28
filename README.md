@@ -372,3 +372,108 @@ The pipeline is designed as a reproducible machine learning workflow suitable fo
 Hitansh Purohit
 
 Machine Learning • AI Engineering • Biomedical Signal Processing
+
+---
+
+## Reinforcement Learning Integration — Proof of Concept
+
+This project includes an optional RL module that trains **DQN**, **PPO**, and **A3C** agents on the same EEG feature space used by supervised models, enabling direct comparison of adaptive RL learning vs classical classifiers.
+
+### Research Questions
+
+- Can RL agents match supervised baseline accuracy on binary PD vs HC classification?
+- What are the convergence characteristics (episodes to stability) for each algorithm?
+- How do training time and stability compare to Gradient Boosting, SVM, Logistic Regression, and Ridge?
+
+This phase is **exploratory** — results inform whether RL is worth pursuing for biomedical EEG classification in future work.
+
+### Enable / Disable RL Training
+
+In `src/config.py`:
+
+```python
+RL_CONFIG = {
+    "RL_ENABLED": False,  # set True to run RL after supervised training
+    ...
+}
+```
+
+When `RL_ENABLED=False`, the pipeline runs identically to the supervised-only workflow and does not require running `src/rl_train.py`.
+
+### RL Architecture Summary
+
+**State space:** Normalized EEG features (12 base + optional metadata), with median imputation for missing values.
+
+**Action space:** `Discrete(2)` — 0 = Healthy Control, 1 = Parkinson's Disease.
+
+**Reward:** $R = +1$ if correct, $R = -1$ if incorrect. Optional F1-normalized episode reward: $\text{reward} = 2 \cdot F1 - 1$.
+
+**DQN:** $L(\theta) = \mathbb{E}[(r + \gamma \max_{a'} Q(s', a'; \theta^-) - Q(s, a; \theta))^2]$
+
+**PPO:** $L^{CLIP}(\theta) = \mathbb{E}[\min(r_t(\theta)\hat{A}_t, \text{clip}(r_t(\theta), 1-\epsilon, 1+\epsilon)\hat{A}_t)]$
+
+**A3C:** Parallel workers with n-step returns $R_t = \sum_{i=0}^{k-1} \gamma^i r_{t+i} + \gamma^k V(s_{t+k})$ and entropy-regularized policy loss.
+
+### Default Hyperparameters
+
+| Parameter | DQN | PPO | A3C |
+|-----------|-----|-----|-----|
+| Learning rate | 0.001 | actor 3e-4, critic 1e-3 | 1e-4 |
+| γ | 0.99 | 0.99 | 0.99 |
+| Episodes | 1000 | 1000 | 1000 |
+| Checkpoint freq | 100 | 100 | 100 |
+
+See `RL_CONFIG` in `src/config.py` for full settings.
+
+### RL Outputs
+
+```text
+outputs/models/rl/          # Checkpoints and final .pth models
+outputs/models/rl/*_history.json
+outputs/models/rl_vs_supervised_comparison.csv
+outputs/plots/rl/           # Training curves, confusion matrices, comparison charts
+outputs/logs/rl_training.log
+outputs/tensorboard/rl/     # TensorBoard event files
+```
+
+### Running Tests
+
+```bash
+pip install -r requirements.txt
+pytest tests/ -m "not slow"
+```
+
+Full integration test (all three agents):
+
+```bash
+pytest tests/test_rl_training.py -m slow
+```
+
+### Hardware
+
+- Minimum 8 GB RAM recommended
+- GPU optional (PyTorch falls back to CPU automatically)
+- A3C uses multiprocessing; on Windows, training uses the `spawn` start method
+
+### Troubleshooting
+
+| Issue | Solution |
+|-------|----------|
+| `ModuleNotFoundError: torch` | `pip install torch>=2.0.0` |
+| `ModuleNotFoundError: gymnasium` | `pip install gymnasium>=0.29.0` |
+| TensorBoard not logging | `pip install tensorboard>=2.14.0` |
+| RL slow on CPU | Set `num_episodes` lower in `RL_CONFIG` for PoC runs |
+
+### Future Work
+
+- Multi-task RL (PD subtypes, severity levels)
+- Transfer learning from related EEG tasks
+- Attention over channels for interpretability
+- Real-time BCI / online learning deployment
+
+### Citation
+
+> Parkinson's Disease EEG Classification with Reinforcement Learning – Proof of Concept, Hitansh Purohit, 2026.
+
+Acknowledgement: This RL integration is a proof-of-concept research extension to the supervised EEG classification pipeline.
+
