@@ -5,7 +5,7 @@ Implements a Gymnasium-compatible environment that presents EEG feature
 vectors as states and provides rewards based on binary classification
 decisions (HC vs PD).
 
-Requirements: 2.1–2.6, 3.1–3.2, 4.1–4.2, 8.1–8.7
+Requirements: 2.1–2.6, 3.1–3.2, 4.1–4.2, 4.6, 8.1–8.7
 """
 
 from __future__ import annotations
@@ -37,7 +37,7 @@ class EEGEnvironment(gym.Env):
       - Base (12): delta, theta, alpha, beta (mean band powers),
         delta/theta ratio, alpha/theta ratio, beta/alpha ratio,
         plus cross-band statistics (mean, std, variance, max, min).
-      - Metadata (≤7, optional): age, gender, hand, MMSE, NAART,
+      - Metadata (<=7, optional): age, gender, hand, MMSE, NAART,
         disease_duration, season.
 
     Action Space
@@ -78,6 +78,8 @@ class EEGEnvironment(gym.Env):
             "train" or "test" – stored for external inspection; does not
             alter environment logic but can be used by training loops to
             switch data loaders.
+
+        Requirements: 8.1, 2.1, 2.2, 2.3, 2.6, 3.1, 3.2
         """
         super().__init__()
 
@@ -99,8 +101,9 @@ class EEGEnvironment(gym.Env):
                 f"mode must be 'train' or 'test', got '{mode}'."
             )
 
+        # Store X as float32 and y; keep mode (Requirement 8.1)
         self.X: np.ndarray = X.astype(np.float32)
-        self.y: np.ndarray = y.astype(np.int64)
+        self.y: np.ndarray = y
         self.mode: str = mode
         self.n_samples: int = len(X)
         self.n_features: int = X.shape[1]
@@ -121,7 +124,8 @@ class EEGEnvironment(gym.Env):
         self.scaler.fit(X_for_fit)
 
         # ----------------------------------------------------------------
-        # Compute median dictionary for missing-value imputation (Req 2.5)
+        # Compute per-column medians for missing-value imputation
+        # (Requirement 2.5).
         # medians[j] = median of column j computed over non-NaN values.
         # Falls back to 0.0 for columns that are entirely NaN.
         # ----------------------------------------------------------------
@@ -132,23 +136,24 @@ class EEGEnvironment(gym.Env):
         ).astype(np.float32)
 
         # ----------------------------------------------------------------
-        # Gymnasium spaces (Requirements 2.6, 3.1)
+        # Gymnasium spaces (Requirements 2.6, 3.1, 3.2)
         # ----------------------------------------------------------------
         self.observation_space = spaces.Box(
             low=-np.inf,
             high=np.inf,
-            shape=(self.n_features,),
+            shape=(X.shape[1],),
             dtype=np.float32,
         )
         self.action_space = spaces.Discrete(2)
 
         # ----------------------------------------------------------------
-        # Episode state (initialised properly in reset())
+        # Episode state counters — public attributes (initialised here
+        # and properly reset in reset()).
         # ----------------------------------------------------------------
-        self._current_step: int = 0
-        self._cumulative_reward: float = 0.0
-        self._correct_predictions: int = 0
-        self._total_predictions: int = 0
+        self.current_step: int = 0
+        self.cumulative_reward: float = 0.0
+        self.correct_predictions: int = 0
+        self.total_predictions: int = 0
 
         logger.debug(
             "EEGEnvironment initialised: %d samples, %d features, mode=%s",
@@ -158,7 +163,7 @@ class EEGEnvironment(gym.Env):
         )
 
     # ------------------------------------------------------------------
-    # Core Gymnasium interface (stubs — implemented in tasks 3.7 & 3.8)
+    # Core Gymnasium interface
     # ------------------------------------------------------------------
 
     def reset(
@@ -170,21 +175,26 @@ class EEGEnvironment(gym.Env):
         """
         Reset the environment to the first sample.
 
+        Resets self.current_step=0, self.cumulative_reward=0.0,
+        self.correct_predictions=0, self.total_predictions=0.
+
         Returns
         -------
         observation : np.ndarray
-            Normalised first feature vector.
+            Normalised first feature vector (_normalize_state(self.X[0])).
         info : dict
             Empty dictionary (initial step has no episode statistics).
+
+        Requirements: 8.2
         """
         super().reset(seed=seed)
 
-        self._current_step = 0
-        self._cumulative_reward = 0.0
-        self._correct_predictions = 0
-        self._total_predictions = 0
+        self.current_step = 0
+        self.cumulative_reward = 0.0
+        self.correct_predictions = 0
+        self.total_predictions = 0
 
-        initial_state = self._get_state(0)
+        initial_state = self._normalize_state(self.X[0])
         info: Dict[str, Any] = {}
 
         logger.debug("Environment reset. Initial step index: 0.")
@@ -205,7 +215,7 @@ class EEGEnvironment(gym.Env):
         -------
         next_state : np.ndarray
             Normalised feature vector for the next sample (or a zeros
-            vector when the episode is terminated).
+            vector of shape observation_space.shape when terminated).
         reward : float
             +1.0 for correct classification, -1.0 for incorrect.
         terminated : bool
@@ -214,120 +224,53 @@ class EEGEnvironment(gym.Env):
             Always False (no time-based truncation).
         info : dict
             {"true_label": int, "episode_accuracy": float,
-             "cumulative_reward": float, "step": int}
+             "cumulative_reward": float}
+
+        Requirements: 8.3, 8.4, 8.5, 4.1, 4.2
         """
-        if self._current_step >= self.n_samples:
+        if self.current_step >= self.n_samples:
             raise RuntimeError(
                 "step() called after episode has terminated. "
                 "Call reset() to begin a new episode."
             )
 
-        true_label = int(self.y[self._current_step])
+        true_label = int(self.y[self.current_step])
         reward = self._compute_reward(int(action), true_label)
 
-        self._cumulative_reward += reward
-        self._total_predictions += 1
-        if int(action) == true_label:
-            self._correct_predictions += 1
+        self.cumulative_reward += reward
+        self.total_predictions += 1
+        self.correct_predictions += int(int(action) == true_label)
 
-        self._current_step += 1
-        terminated = self._current_step >= self.n_samples
+        self.current_step += 1
+        terminated = self.current_step >= self.n_samples
         truncated = False
 
         if terminated:
-            next_state = np.zeros(self.n_features, dtype=np.float32)
+            next_state = np.zeros(self.observation_space.shape, dtype=np.float32)
         else:
-            next_state = self._get_state(self._current_step)
+            next_state = self._normalize_state(self.X[self.current_step])
 
         episode_accuracy = (
-            self._correct_predictions / self._total_predictions
-            if self._total_predictions > 0
+            self.correct_predictions / self.total_predictions
+            if self.total_predictions > 0
             else 0.0
         )
 
         info: Dict[str, Any] = {
             "true_label": true_label,
             "episode_accuracy": episode_accuracy,
-            "cumulative_reward": self._cumulative_reward,
-            "step": self._current_step,
+            "cumulative_reward": self.cumulative_reward,
         }
 
         if terminated:
-            info["episode_length"] = self._total_predictions
+            info["episode_length"] = self.total_predictions
             logger.debug(
                 "Episode complete. Accuracy=%.4f, Cumulative reward=%.2f",
                 episode_accuracy,
-                self._cumulative_reward,
+                self.cumulative_reward,
             )
 
         return next_state, reward, terminated, truncated, info
-
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
-
-    def _get_state(self, index: int) -> np.ndarray:
-        """
-        Retrieve, impute, and normalise the feature vector at *index*.
-
-        Parameters
-        ----------
-        index : int
-            Row index into self.X.
-
-        Returns
-        -------
-        np.ndarray, dtype float32
-            Processed, normalised state vector.
-        """
-        raw_state = self.X[index].copy()
-        imputed = self._impute_missing_values(raw_state)
-        return self._normalize_state(imputed)
-
-    # ------------------------------------------------------------------
-    # Task 3.2 — Normalisation (Requirement 2.4)
-    # ------------------------------------------------------------------
-
-    def _normalize_state(self, state: np.ndarray) -> np.ndarray:
-        """
-        Normalise a feature vector to zero mean and unit variance using
-        the fitted StandardScaler.
-
-        To avoid division-by-zero for constant features (zero standard
-        deviation), an epsilon of 1e-8 is added to the per-feature
-        standard deviation before dividing.  This mirrors the treatment
-        used for band ratio computations in the feature extractor.
-
-        Parameters
-        ----------
-        state : np.ndarray, shape (n_features,)
-            Raw (but already imputed) feature vector.
-
-        Returns
-        -------
-        np.ndarray, shape (n_features,), dtype float32
-            Normalised feature vector.
-        """
-        if state.ndim == 1:
-            state_2d = state.reshape(1, -1)
-        else:
-            state_2d = state
-
-        # Manually apply the scaler formula so we can inject epsilon into
-        # the standard deviation, guarding against constant features.
-        mean_ = self.scaler.mean_.astype(np.float32)
-        # scale_ is sqrt(var_); handle the edge case where sklearn sets it
-        # to None (should not happen after fit, but be defensive).
-        if self.scaler.scale_ is not None:
-            std_ = self.scaler.scale_.astype(np.float32)
-        else:
-            std_ = np.ones(self.n_features, dtype=np.float32)
-
-        # Add epsilon to guard against zero-variance (constant) features.
-        safe_std = std_ + _EPSILON
-
-        normalized = (state_2d.astype(np.float32) - mean_) / safe_std
-        return normalized.reshape(-1).astype(np.float32)
 
     # ------------------------------------------------------------------
     # Task 3.2 — Missing value imputation (Requirement 2.5)
@@ -335,7 +278,7 @@ class EEGEnvironment(gym.Env):
 
     def _impute_missing_values(self, state: np.ndarray) -> np.ndarray:
         """
-        Replace NaN entries in *state* with the corresponding column
+        Replace NaN entries in *state* with the corresponding per-column
         median computed from the training data.
 
         Non-NaN values are left completely unchanged.
@@ -349,6 +292,8 @@ class EEGEnvironment(gym.Env):
         -------
         np.ndarray, shape (n_features,), dtype float32
             Feature vector with no NaN values.
+
+        Requirements: 2.5
         """
         result = state.astype(np.float32).copy()
         nan_mask = np.isnan(result)
@@ -357,12 +302,64 @@ class EEGEnvironment(gym.Env):
         return result
 
     # ------------------------------------------------------------------
-    # Task 3.8 stub — Reward function (Requirements 4.1, 4.2, 4.6)
+    # Task 3.2 — State normalization (Requirement 2.4)
+    # ------------------------------------------------------------------
+
+    def _normalize_state(self, state: np.ndarray) -> np.ndarray:
+        """
+        Impute missing values then normalise a feature vector to zero
+        mean and unit variance using the fitted StandardScaler.
+
+        Steps:
+        1. Call _impute_missing_values(state) to replace any NaN.
+        2. Apply self.scaler.transform to normalize (zero mean, unit variance).
+        3. Return float32 1-D array (reshaped back from (1, n) to (n,)).
+
+        To avoid division-by-zero for constant features (zero standard
+        deviation), an epsilon of 1e-8 is added to the per-feature
+        standard deviation before dividing.
+
+        Parameters
+        ----------
+        state : np.ndarray, shape (n_features,)
+            Raw feature vector (may contain NaN).
+
+        Returns
+        -------
+        np.ndarray, shape (n_features,), dtype float32
+            Normalised feature vector with no NaN values.
+
+        Requirements: 2.4, 2.5
+        """
+        # Step 1: impute NaN values with column medians
+        imputed = self._impute_missing_values(state)
+
+        # Step 2: normalize using scaler with epsilon guard for zero-variance features
+        state_2d = imputed.reshape(1, -1).astype(np.float32)
+        mean_ = self.scaler.mean_.astype(np.float32)
+
+        if self.scaler.scale_ is not None:
+            std_ = self.scaler.scale_.astype(np.float32)
+        else:
+            std_ = np.ones(self.n_features, dtype=np.float32)
+
+        # Add epsilon to guard against zero-variance (constant) features
+        safe_std = std_ + _EPSILON
+
+        normalized = (state_2d - mean_) / safe_std
+
+        # Step 3: reshape back from (1, n) to (n,) as float32
+        return normalized.reshape(-1).astype(np.float32)
+
+    # ------------------------------------------------------------------
+    # Task 3.2 — Reward function (Requirements 4.1, 4.2, 4.6)
     # ------------------------------------------------------------------
 
     def _compute_reward(self, action: int, true_label: int) -> float:
         """
         Compute the classification reward.
+
+        Stateless and deterministic given the same (action, true_label).
 
         Parameters
         ----------
@@ -374,7 +371,9 @@ class EEGEnvironment(gym.Env):
         Returns
         -------
         float
-            +1.0 if action == true_label, -1.0 otherwise.
+            +1.0 if action == true_label, else -1.0.
+
+        Requirements: 4.1, 4.2, 4.6
         """
         return 1.0 if action == true_label else -1.0
 

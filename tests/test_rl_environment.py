@@ -73,8 +73,8 @@ class TestEnvironmentProcessing:
         s1, _ = env.reset()
         s2, _ = env.reset()
         np.testing.assert_array_equal(s1, s2)
-        assert env._current_step == 0
-        assert env._cumulative_reward == 0.0
+        assert env.current_step == 0
+        assert env.cumulative_reward == 0.0
 
     def test_sequential_iteration(self, toy_dataset):
         X, y = toy_dataset
