@@ -1,0 +1,47 @@
+# ── Python cache ──────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.pyo
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+venv/
+env/
+.venv/
+ENV/
+
+# ── Jupyter artifacts ─────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Git ───────────────────────────────────────────────────────────────────────
+.git/
+.gitignore
+
+# ── Kiro spec files ───────────────────────────────────────────────────────────
+.kiro/
+
+# ── Large model checkpoints (re-generated at runtime) ─────────────────────────
+outputs/models/rl/*.pth
+outputs/models/*.pkl
+outputs/models/*.joblib
+
+# ── Processed data (mount or regenerate) ─────────────────────────────────────
+data/processed/
+
+# ── Log files ─────────────────────────────────────────────────────────────────
+*.log
+outputs/logs/
+
+# ── OS artifacts ─────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE ───────────────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+
+# ── Test cache ────────────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/

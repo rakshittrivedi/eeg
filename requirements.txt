@@ -1,0 +1,26 @@
+# =============================================================================
+# Parkinson's Disease EEG Pipeline — Python Dependencies
+# Pin to exact minor versions for reproducibility.
+# torch is installed separately in Dockerfile via CPU wheel index.
+# =============================================================================
+
+# ── Core scientific stack ─────────────────────────────────────────────────────
+numpy==1.26.4
+pandas==2.2.2
+scipy==1.13.1
+scikit-learn==1.5.1
+matplotlib==3.9.1
+seaborn==0.13.2
+
+# ── EEG / signal processing ───────────────────────────────────────────────────
+mne==1.7.1
+
+# ── Reinforcement learning ────────────────────────────────────────────────────
+# torch installed via Dockerfile CPU wheel; listed here for local installs
+torch>=2.0.0
+gymnasium==0.29.1
+tensorboard==2.17.0
+
+# ── Testing ───────────────────────────────────────────────────────────────────
+pytest==8.3.2
+hypothesis==6.108.5

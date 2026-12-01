@@ -1,0 +1,40 @@
+version: "3.9"
+
+# =============================================================================
+# Parkinson's Disease EEG Pipeline — Docker Compose
+# =============================================================================
+#
+# Usage:
+#   Build + run supervised pipeline:
+#       docker compose up --build
+#
+#   Run RL training (set RL_ENABLED=True in src/config.py first):
+#       docker compose run eeg python src/rl_train.py
+#
+#   Run tests:
+#       docker compose run eeg pytest tests/ -m "not slow" -v
+#
+#   Open interactive shell:
+#       docker compose run eeg bash
+# =============================================================================
+
+services:
+  eeg:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: eeg-rl:latest
+    container_name: eeg_pipeline
+
+    # Mount data and outputs so results persist on the host
+    volumes:
+      - ./data:/app/data
+      - ./outputs:/app/outputs
+
+    # Pass raw EEG data directory (override if data lives elsewhere)
+    environment:
+      - PYTHONUNBUFFERED=1
+      - MPLBACKEND=Agg
+
+    # Default: run the full supervised pipeline
+    command: python main.py
