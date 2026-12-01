@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `src/explainability.py` & `docs/EXPLAINABILITY.md`: Model-agnostic SHAP attribution, seeded permutation feature importance, and EEG channel importance (gradient saliency and occlusion sensitivity) with visualizations in `outputs/plots/explainability/`.
+- `tests/test_explainability.py`: Unit tests for SHAP, permutation importance, and EEG channel attribution.
 - `evaluation/` (`metrics.py`, `report.py`, `EVALUATION_REPORT_TEMPLATE.md`): Unified evaluation metrics (Accuracy, Balanced Accuracy, Precision, Recall, Specificity, F1, Confusion Matrix, ROC-AUC), confusion-matrix grids, ROC curve plots, and Markdown report generation.
 - `tests/test_evaluation.py`: Unit tests for classification metrics, edge cases, plot generation, and report rendering.
 - `configs/` (`default_experiment.yaml`, `rl_clinical_reward.yaml`, `smoke_test.yaml`): YAML experiment configuration templates.
