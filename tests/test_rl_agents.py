@@ -14,21 +14,22 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from config import RL_CONFIG
 from rl_agent import RLAgent, build_mlp, polyak_update
+from rl_agents.a2c_agent import A2CAgent
 from rl_agents.a3c_agent import A3CAgent
-from rl_agents.dqn_agent import DQNAgent
+from rl_agents.dqn_agent import DQNAgent, ReplayBuffer
 from rl_agents.ppo_agent import PPOAgent
 from rl_environment import EEGEnvironment
-from rl_utils import compute_f1_episode_reward
+from rl_utils import compute_f1_episode_reward, set_random_seeds
 
 
 class TestAgentInterface:
     """Task 4.3: Agent interface conformance."""
 
-    @pytest.mark.parametrize("agent_cls", [DQNAgent, PPOAgent, A3CAgent])
+    @pytest.mark.parametrize("agent_cls", [DQNAgent, PPOAgent, A2CAgent, A3CAgent])
     def test_implements_rl_agent(self, agent_cls):
         assert issubclass(agent_cls, RLAgent)
 
-    @pytest.mark.parametrize("agent_cls", [DQNAgent, PPOAgent, A3CAgent])
+    @pytest.mark.parametrize("agent_cls", [DQNAgent, PPOAgent, A2CAgent, A3CAgent])
     def test_required_methods(self, agent_cls, toy_dataset):
         X, y = toy_dataset
         cfg = dict(RL_CONFIG[agent_cls.__name__.replace("Agent", "")])
@@ -36,9 +37,13 @@ class TestAgentInterface:
             cfg["num_workers"] = 2
         agent = agent_cls(X.shape[1], 2, cfg)
         assert callable(agent.select_action)
+        assert callable(agent.predict_proba)
         assert callable(agent.update)
         assert callable(agent.save_model)
         assert callable(agent.load_model)
+        probs = agent.predict_proba(X[0])
+        assert probs.shape == (2,)
+        assert abs(float(probs.sum()) - 1.0) < 1e-4
 
 
 class TestDQNAgent:
@@ -185,3 +190,45 @@ class TestRLHelpers:
         polyak_update(target, source, tau=1.0)
         for tp, sp in zip(target.parameters(), source.parameters(), strict=True):
             assert torch.allclose(tp.data, sp.data, atol=1e-6)
+        with pytest.raises(ValueError, match="tau"):
+            polyak_update(target, source, tau=1.5)
+
+
+class TestA2CAgentAndReproducibility:
+    """Tests for synchronous A2C, ring replay buffer, and deterministic seeding."""
+
+    def test_a2c_training_and_save_load(self, toy_dataset, tmp_path):
+        X, y = toy_dataset
+        cfg = dict(RL_CONFIG["A2C"])
+        agent = A2CAgent(X.shape[1], 2, cfg)
+        env = EEGEnvironment(X, y, shuffle=True, seed=42, bandit_mode=True)
+        history = agent.train(env, num_episodes=15)
+        assert len(history["episode_rewards"]) == 15
+        assert len(history["losses"]) == 15
+
+        path = str(tmp_path / "a2c.pth")
+        pred_before = agent.select_action(X[0], explore=False)
+        agent.save_model(path)
+        reloaded = A2CAgent(X.shape[1], 2, cfg)
+        reloaded.load_model(path)
+        assert reloaded.select_action(X[0], explore=False) == pred_before
+
+    def test_dqn_reproducibility_and_ring_buffer(self, toy_dataset):
+        X, y = toy_dataset
+        cfg = dict(RL_CONFIG["DQN"], buffer_size=10, batch_size=4, tau=0.05, bandit_mode=True)
+
+        set_random_seeds(123)
+        agent1 = DQNAgent(X.shape[1], 2, cfg)
+        hist1 = agent1.train(EEGEnvironment(X, y, shuffle=True, seed=123), num_episodes=5)
+
+        set_random_seeds(123)
+        agent2 = DQNAgent(X.shape[1], 2, cfg)
+        hist2 = agent2.train(EEGEnvironment(X, y, shuffle=True, seed=123), num_episodes=5)
+
+        assert hist1["episode_rewards"] == pytest.approx(hist2["episode_rewards"])
+
+        buf = ReplayBuffer(capacity=3)
+        for i in range(5):
+            buf.add((i,))
+        assert len(buf) == 3
+        assert buf.buffer == [(3,), (4,), (2,)]

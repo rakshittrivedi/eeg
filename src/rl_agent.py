@@ -98,6 +98,9 @@ def polyak_update(
 
     Requirements: 5.4
     """
+    if not isinstance(tau, (int, float)) or not (0.0 <= float(tau) <= 1.0):
+        raise ValueError(f"tau must be in [0, 1], got {tau!r}.")
+
     with torch.no_grad():
         for target_param, source_param in zip(
             target_net.parameters(), source_net.parameters(), strict=True
@@ -192,6 +195,18 @@ class RLAgent(ABC):
         int
             Selected action index (0 or 1 for binary classification).
         """
+
+    def predict_proba(self, state: np.ndarray) -> np.ndarray:
+        """Return probability distribution over discrete actions for `state`.
+
+        Subclasses should override with policy probabilities or softmax Q-values
+        so ROC-AUC and calibration metrics use continuous scores rather than
+        hard binary predictions.
+        """
+        action = self.select_action(state, explore=False)
+        probs = np.zeros(self.action_dim, dtype=np.float32)
+        probs[int(action)] = 1.0
+        return probs
 
     @abstractmethod
     def update(self, transition: Tuple) -> Dict[str, float]:

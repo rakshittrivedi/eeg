@@ -1,8 +1,4 @@
-"""
-Proximal Policy Optimization (PPO) agent with GAE advantage estimation.
-
-Requirements: 6.1–6.8
-"""
+"""Proximal Policy Optimization (PPO) agent with GAE / contextual-bandit advantage."""
 
 from __future__ import annotations
 
@@ -43,29 +39,29 @@ class PPOAgent(RLAgent):
         self.num_epochs: int = int(config["num_epochs"])
         self.batch_size: int = int(config["batch_size"])
         self.entropy_coef: float = float(config["entropy_coef"])
+        self.bandit_mode: bool = bool(config.get("bandit_mode", False))
         hidden_dims: List[int] = list(config["hidden_dims"])
 
-        self.device = torch.device(
-            "cuda" if torch.cuda.is_available() else "cpu"
-        )
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
-        self.actor = build_mlp(state_dim, action_dim, hidden_dims).to(
-            self.device
-        )
+        self.actor = build_mlp(state_dim, action_dim, hidden_dims).to(self.device)
         self.critic = build_mlp(state_dim, 1, hidden_dims).to(self.device)
 
-        self.actor_optimizer = optim.Adam(
-            self.actor.parameters(), lr=self.actor_lr
-        )
-        self.critic_optimizer = optim.Adam(
-            self.critic.parameters(), lr=self.critic_lr
-        )
+        self.actor_optimizer = optim.Adam(self.actor.parameters(), lr=self.actor_lr)
+        self.critic_optimizer = optim.Adam(self.critic.parameters(), lr=self.critic_lr)
 
         self.trajectory_buffer: List[Dict[str, Any]] = []
         self._metadata: Dict[str, Any] = {}
 
     def _state_tensor(self, state: np.ndarray) -> torch.Tensor:
-        return torch.FloatTensor(state).unsqueeze(0).to(self.device)
+        return torch.as_tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
+
+    def predict_proba(self, state: np.ndarray) -> np.ndarray:
+        """Return actor softmax probabilities for `state`."""
+        with torch.no_grad():
+            logits = self.actor(self._state_tensor(state))
+            probs = torch.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
+            return probs.astype(np.float32)
 
     def _get_action_and_log_prob(
         self,
@@ -73,21 +69,17 @@ class PPOAgent(RLAgent):
         explore: bool,
     ) -> Tuple[int, float, float]:
         with torch.no_grad():
-            logits = self.actor(self._state_tensor(state))
+            state_t = self._state_tensor(state)
+            logits = self.actor(state_t)
             probs = torch.softmax(logits, dim=-1).squeeze(0)
             dist = torch.distributions.Categorical(probs=probs)
-            if explore:
-                action_t = dist.sample()
-            else:
-                action_t = probs.argmax()
+            action_t = dist.sample() if explore else probs.argmax()
             log_prob = float(dist.log_prob(action_t).item())
-            value = float(self.critic(self._state_tensor(state)).item())
+            value = float(self.critic(state_t).item())
             return int(action_t.item()), log_prob, value
 
     def select_action(self, state: np.ndarray, explore: bool = True) -> int:
-        action, log_prob, value = self._get_action_and_log_prob(
-            state, explore
-        )
+        action, log_prob, value = self._get_action_and_log_prob(state, explore)
         self._last_log_prob = log_prob
         self._last_value = value
         return action
@@ -99,12 +91,10 @@ class PPOAgent(RLAgent):
         value = getattr(self, "_last_value", 0.0)
 
         with torch.no_grad():
-            if done:
+            if done or self.bandit_mode:
                 next_value = 0.0
             else:
-                next_value = float(
-                    self.critic(self._state_tensor(next_state)).item()
-                )
+                next_value = float(self.critic(self._state_tensor(next_state)).item())
 
         self.trajectory_buffer.append(
             {
@@ -114,7 +104,7 @@ class PPOAgent(RLAgent):
                 "reward": float(reward),
                 "value": value,
                 "next_value": next_value,
-                "done": bool(done),
+                "done": bool(done or self.bandit_mode),
             }
         )
 
@@ -139,11 +129,7 @@ class PPOAgent(RLAgent):
                 delta = rewards[t] - values[t]
                 gae = delta
             else:
-                delta = (
-                    rewards[t]
-                    + self.gamma * next_values[t]
-                    - values[t]
-                )
+                delta = rewards[t] + self.gamma * next_values[t] - values[t]
                 gae = delta + self.gamma * self.gae_lambda * gae
             advantages[t] = gae
             returns[t] = advantages[t] + values[t]
@@ -159,15 +145,13 @@ class PPOAgent(RLAgent):
 
         states = np.array([t["state"] for t in self.trajectory_buffer])
         actions = np.array([t["action"] for t in self.trajectory_buffer])
-        old_log_probs = np.array(
-            [t["log_prob"] for t in self.trajectory_buffer]
-        )
+        old_log_probs = np.array([t["log_prob"] for t in self.trajectory_buffer])
 
-        states_t = torch.FloatTensor(states).to(self.device)
-        actions_t = torch.LongTensor(actions).to(self.device)
-        old_log_probs_t = torch.FloatTensor(old_log_probs).to(self.device)
-        advantages_t = torch.FloatTensor(advantages).to(self.device)
-        returns_t = torch.FloatTensor(returns).to(self.device)
+        states_t = torch.as_tensor(states, dtype=torch.float32, device=self.device)
+        actions_t = torch.as_tensor(actions, dtype=torch.long, device=self.device)
+        old_log_probs_t = torch.as_tensor(old_log_probs, dtype=torch.float32, device=self.device)
+        advantages_t = torch.as_tensor(advantages, dtype=torch.float32, device=self.device)
+        returns_t = torch.as_tensor(returns, dtype=torch.float32, device=self.device)
 
         total_actor_loss = 0.0
         total_critic_loss = 0.0
@@ -195,39 +179,36 @@ class PPOAgent(RLAgent):
                 new_log_probs = dist.log_prob(batch_actions)
                 entropy = dist.entropy().mean()
 
-                ratio = torch.exp(new_log_probs - batch_old_log_probs)
+                log_ratio = new_log_probs - batch_old_log_probs
+                ratio = torch.exp(log_ratio)
                 surr1 = ratio * batch_advantages
                 surr2 = (
-                    torch.clamp(
-                        ratio,
-                        1.0 - self.clip_epsilon,
-                        1.0 + self.clip_epsilon,
-                    )
+                    torch.clamp(ratio, 1.0 - self.clip_epsilon, 1.0 + self.clip_epsilon)
                     * batch_advantages
                 )
-                actor_loss = -torch.min(surr1, surr2).mean()
-                actor_loss = actor_loss - self.entropy_coef * entropy
+                actor_loss = -torch.min(surr1, surr2).mean() - self.entropy_coef * entropy
 
                 values = self.critic(batch_states).squeeze(-1)
                 critic_loss = nn.functional.mse_loss(values, batch_returns)
 
                 self.actor_optimizer.zero_grad()
-                actor_loss.backward(retain_graph=True)
+                actor_loss.backward()
+                nn.utils.clip_grad_norm_(self.actor.parameters(), max_norm=0.5)
                 self.actor_optimizer.step()
 
                 self.critic_optimizer.zero_grad()
                 critic_loss.backward()
+                nn.utils.clip_grad_norm_(self.critic.parameters(), max_norm=0.5)
                 self.critic_optimizer.step()
 
                 with torch.no_grad():
-                    kl = (
-                        batch_old_log_probs - new_log_probs
-                    ).mean().item()
+                    # Schulman unbiased non-negative KL estimator: (r - 1) - log(r)
+                    approx_kl = ((ratio - 1.0) - log_ratio).mean().item()
 
                 total_actor_loss += float(actor_loss.item())
                 total_critic_loss += float(critic_loss.item())
                 total_entropy += float(entropy.item())
-                total_kl += kl
+                total_kl += approx_kl
                 n_updates += 1
 
         self.trajectory_buffer.clear()
@@ -237,8 +218,6 @@ class PPOAgent(RLAgent):
 
         if mean_entropy == 0.0:
             logger.warning("PPO policy entropy is zero — check exploration.")
-        if mean_kl == 0.0:
-            logger.warning("PPO KL divergence is zero — policy may not be updating.")
 
         return {
             "loss": total_actor_loss / max(n_updates, 1),
@@ -277,13 +256,9 @@ class PPOAgent(RLAgent):
         self.critic.load_state_dict(model_state["critic"])
         opt_state = checkpoint.get("optimizer_state_dict", {})
         if "actor_optimizer" in opt_state:
-            self.actor_optimizer.load_state_dict(
-                opt_state["actor_optimizer"]
-            )
+            self.actor_optimizer.load_state_dict(opt_state["actor_optimizer"])
         if "critic_optimizer" in opt_state:
-            self.critic_optimizer.load_state_dict(
-                opt_state["critic_optimizer"]
-            )
+            self.critic_optimizer.load_state_dict(opt_state["critic_optimizer"])
         self._metadata = checkpoint.get("metadata", {})
 
     def set_metadata(self, **kwargs: Any) -> None:

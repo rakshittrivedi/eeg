@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `src/rl_agents/a2c_agent.py`: Synchronous deterministic Advantage Actor-Critic (`A2CAgent`) with entropy regularization and checkpointing.
+- `docs/RL_DESIGN.md`: Scientific validation of MDP vs contextual bandit framing, state/action spaces, reward shaping, and agent refinements.
 - `src/validation.py`: Data integrity checks for MNE Raw signals, metadata bounds, spectral features, and label agreement across merged datasets.
 - `tests/test_eeg_pipeline.py`: Unit and data-integrity tests covering bandpass/notch Nyquist guards, bad-channel detection, epoch extraction, Welch PSD duration invariance, spectral entropy, label mismatch detection, and leakage-free training/CV pipelines.
 - `docs/EEG_PIPELINE.md`: Full technical documentation of EEG signal preprocessing, Welch PSD extraction, artefact handling, and leakage prevention.
@@ -16,6 +18,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Consolidated `build_mlp` and `polyak_update` checks into `tests/test_rl_agents.py`.
 
 ### Changed
+- Refined `src/rl_environment.py` with shuffled training episodes, `bandit_mode`, configurable `reward_config` (`symmetric`, `clinical`, `balanced`), and shared training `scaler`/`medians` export for test evaluation.
+- Improved `DQNAgent` ($O(1)$ ring replay buffer, Polyak soft updates, `bandit_mode`, `predict_proba`), `PPOAgent` (removed `retain_graph=True`, gradient clipping, unbiased KL estimator, `predict_proba`), and `A3CAgent` (removed unused `SharedAdam` dead code, added `predict_proba`).
+- Fixed `src/rl_evaluation.py` to compute probability-based ROC-AUC, reuse training normalization statistics, and avoid infinite loops on prediction errors.
+- Updated `src/rl_utils.py` and `src/rl_training.py` to seed Python `random` and `cudnn` determinism and write per-episode CSV logs alongside TensorBoard and JSON histories.
 - Upgraded `src/feature_builder.py` from unwindowed raw FFT to Welch's averaged periodogram with Hann windowing, trapezoidal integration, EEG-only channel selection, MAD-based bad-channel handling, epoch extraction, and extended spectral descriptors (`relative_bandpower`, `spectral_entropy`).
 - Updated `src/dataset_builder.py` and `src/merge_dataset.py` to disable pre-split global median imputation and the synthetic `season` proxy by default, while validating metadata bounds and label agreement.
 - Eliminated train-test scaler/imputer data leakage in `src/train.py` and `src/evaluate.py` using `sklearn.pipeline.Pipeline` and seeded `StratifiedShuffleSplit`.

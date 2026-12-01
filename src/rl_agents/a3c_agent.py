@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 import torch
 import torch.nn as nn
-import torch.optim as optim
 
 from rl_agent import RLAgent, build_mlp
 from rl_utils import (
@@ -24,22 +23,6 @@ from rl_utils import (
 )
 
 logger = logging.getLogger(__name__)
-
-
-class SharedAdam(optim.Adam):
-    """Adam optimizer with shared state for multiprocessing."""
-
-    def __init__(self, params, lr: float = 1e-3, **kwargs: Any) -> None:
-        super().__init__(params, lr=lr, **kwargs)
-        for group in self.param_groups:
-            for p in group["params"]:
-                state = self.state[p]
-                state["step"] = torch.zeros(1)
-                state["exp_avg"] = torch.zeros_like(p.data)
-                state["exp_avg_sq"] = torch.zeros_like(p.data)
-                state["step"].share_memory_()
-                state["exp_avg"].share_memory_()
-                state["exp_avg_sq"].share_memory_()
 
 
 class ActorCriticNetwork(nn.Module):
@@ -311,6 +294,14 @@ class A3CAgent(RLAgent):
         self._metadata: Dict[str, Any] = {}
         self._train_data: Optional[Tuple[np.ndarray, np.ndarray]] = None
         self._random_seed: int = 42
+
+    def predict_proba(self, state: np.ndarray) -> np.ndarray:
+        """Return actor softmax probabilities for `state`."""
+        with torch.no_grad():
+            state_t = torch.as_tensor(state, dtype=torch.float32, device=self.device).unsqueeze(0)
+            logits, _ = self.global_network(state_t)
+            probs = torch.softmax(logits, dim=-1).squeeze(0).cpu().numpy()
+            return probs.astype(np.float32)
 
     def select_action(self, state: np.ndarray, explore: bool = True) -> int:
         with torch.no_grad():

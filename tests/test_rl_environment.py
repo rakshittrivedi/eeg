@@ -100,3 +100,41 @@ class TestEnvironmentProcessing:
         agent = DQNAgent(12, 2, RL_CONFIG["DQN"])
         with pytest.raises(ValueError, match="empty"):
             evaluate_rl_agent(agent, np.zeros((0, 12)), np.zeros(0))
+
+    def test_clinical_and_balanced_reward_shaping(self):
+        X = np.ones((4, 4), dtype=np.float32)
+        y = np.array([0, 0, 0, 1], dtype=np.int64)
+
+        clin_env = EEGEnvironment(
+            X, y, reward_config={"mode": "clinical", "fn_penalty": -3.0, "fp_penalty": -1.0}
+        )
+        assert clin_env._compute_reward(0, 1) == -3.0
+        assert clin_env._compute_reward(1, 0) == -1.0
+        assert clin_env._compute_reward(1, 1) == 1.0
+
+        bal_env = EEGEnvironment(X, y, reward_config={"mode": "balanced"})
+        # Minority class (1) has higher weight than majority class (0)
+        assert bal_env._compute_reward(1, 1) > bal_env._compute_reward(0, 0)
+
+    def test_shared_normalization_prevents_test_leakage(self, toy_dataset):
+        X, y = toy_dataset
+        train_env = EEGEnvironment(X[:15], y[:15], mode="train", shuffle=True, seed=7)
+        scaler, medians = train_env.get_normalization_state()
+        test_env = EEGEnvironment(X[15:], y[15:], mode="test", scaler=scaler, medians=medians)
+        assert test_env.scaler is train_env.scaler
+        np.testing.assert_array_equal(test_env.medians, train_env.medians)
+
+    def test_evaluate_rl_agent_handles_agent_failure_without_hanging(self, toy_dataset):
+        from config import RL_CONFIG
+        from rl_agents.dqn_agent import DQNAgent
+        from rl_evaluation import evaluate_rl_agent
+
+        X, y = toy_dataset
+        agent = DQNAgent(X.shape[1], 2, RL_CONFIG["DQN"])
+
+        def _fail(_state):
+            raise RuntimeError("boom")
+
+        agent.predict_proba = _fail  # type: ignore[method-assign]
+        metrics = evaluate_rl_agent(agent, X[:5], y[:5])
+        assert metrics["failed_predictions"] == 5

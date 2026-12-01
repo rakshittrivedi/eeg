@@ -88,6 +88,15 @@ RL_CONFIG = {
     "num_episodes": 1000,
     "checkpoint_freq": 100,
     "random_seed": 42,
+    "algorithms": ["DQN", "PPO", "A2C"],
+    "bandit_mode": True,
+    "reward_config": {
+        "mode": "symmetric",
+        "tp_reward": 1.0,
+        "tn_reward": 1.0,
+        "fp_penalty": -1.0,
+        "fn_penalty": -2.0,
+    },
     "DQN": {
         "learning_rate": 0.001,
         "gamma": 0.99,
@@ -97,6 +106,7 @@ RL_CONFIG = {
         "buffer_size": 10000,
         "batch_size": 32,
         "target_update_freq": 100,
+        "tau": 1.0,
         "hidden_dims": [128, 64],
     },
     "PPO": {
@@ -109,6 +119,14 @@ RL_CONFIG = {
         "num_epochs": 10,
         "batch_size": 64,
         "entropy_coef": 0.01,
+        "hidden_dims": [128, 64],
+    },
+    "A2C": {
+        "learning_rate": 3e-4,
+        "gamma": 0.99,
+        "entropy_coef": 0.01,
+        "value_loss_coef": 0.5,
+        "max_grad_norm": 0.5,
         "hidden_dims": [128, 64],
     },
     "A3C": {

@@ -7,9 +7,11 @@ Requirements: 12.1–12.6, Configuration Errors, Model Persistence Errors
 
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import os
+import random
 import traceback
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
@@ -105,6 +107,15 @@ def validate_rl_config(config: Dict[str, Any]) -> None:
                 raise ValueError(
                     f"A3C.learning_rate must be > 0, got {lr!r}."
                 )
+
+    if "A2C" in config:
+        a2c_cfg = config["A2C"]
+        if not isinstance(a2c_cfg, dict):
+            raise ValueError("RL_CONFIG['A2C'] must be a dict.")
+        validate_gamma(a2c_cfg.get("gamma"), "A2C.gamma")
+        lr = a2c_cfg.get("learning_rate")
+        if not isinstance(lr, (int, float)) or lr <= 0:
+            raise ValueError(f"A2C.learning_rate must be > 0, got {lr!r}.")
 
 
 def compute_band_ratios(
@@ -362,9 +373,47 @@ def ensure_rl_output_dirs(base_output_dir: str) -> Dict[str, str]:
     return dirs
 
 
+def save_episode_metrics_csv(
+    history: Dict[str, Any],
+    algorithm: str,
+    save_dir: str,
+) -> str:
+    """Persist per-episode RL scalar metrics to CSV for experiment tracking."""
+    os.makedirs(save_dir, exist_ok=True)
+    path = os.path.join(save_dir, f"{algorithm}_episodes.csv")
+    rewards = history.get("episode_rewards", [])
+    accs = history.get("episode_accuracies", [])
+    losses = history.get("losses", [])
+    lengths = history.get("episode_lengths", [])
+
+    n = len(rewards)
+    with open(path, "w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(
+            fh,
+            fieldnames=["episode", "reward", "accuracy", "loss", "length"],
+        )
+        writer.writeheader()
+        for idx in range(n):
+            writer.writerow(
+                {
+                    "episode": idx + 1,
+                    "reward": rewards[idx],
+                    "accuracy": accs[idx] if idx < len(accs) else "",
+                    "loss": losses[idx] if idx < len(losses) else "",
+                    "length": lengths[idx] if idx < len(lengths) else "",
+                }
+            )
+    logger.info("Episode metrics CSV saved to %s", path)
+    return path
+
+
 def set_random_seeds(seed: int) -> None:
-    """Set random seeds for reproducibility."""
+    """Set random seeds across Python, NumPy, and PyTorch for reproducibility."""
+    random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
+    if hasattr(torch.backends, "cudnn"):
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
