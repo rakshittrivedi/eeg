@@ -230,7 +230,7 @@ def train_rl_agents(
 
     output_dirs = ensure_rl_output_dirs(OUTPUT_DIR)
     log_path = os.path.join(output_dirs["logs"], "rl_training.log")
-    setup_rl_file_logger(log_path)
+    file_handler = setup_rl_file_logger(log_path)
 
     algorithms = tuple(config.get("algorithms", _DEFAULT_ALGORITHMS))
     logger.info(
@@ -242,72 +242,77 @@ def train_rl_agents(
 
     results: Dict[str, Any] = {}
 
-    for algorithm in algorithms:
-        logger.info("Training %s agent...", algorithm)
-        writer = None
-        try:
-            from torch.utils.tensorboard import SummaryWriter
+    try:
+        for algorithm in algorithms:
+            logger.info("Training %s agent...", algorithm)
+            writer = None
+            try:
+                from torch.utils.tensorboard import SummaryWriter
 
-            tb_dir = os.path.join(output_dirs["tensorboard"], algorithm)
-            writer = SummaryWriter(log_dir=tb_dir)
-        except ImportError:
-            logger.warning("TensorBoard unavailable; skipping TB logging.")
+                tb_dir = os.path.join(output_dirs["tensorboard"], algorithm)
+                writer = SummaryWriter(log_dir=tb_dir)
+            except ImportError:
+                logger.warning("TensorBoard unavailable; skipping TB logging.")
 
-        try:
-            results[algorithm] = _train_single_agent(
-                algorithm,
-                X_train,
-                y_train,
-                X_test,
-                y_test,
-                config,
-                output_dirs,
-                writer=writer,
-            )
-        except torch.cuda.OutOfMemoryError:
-            logger.warning("%s OOM on GPU; falling back to CPU.", algorithm)
-            torch.cuda.empty_cache()
-            results[algorithm] = _train_single_agent(
-                algorithm,
-                X_train,
-                y_train,
-                X_test,
-                y_test,
-                config,
-                output_dirs,
-                writer=writer,
-            )
-        finally:
-            if writer is not None:
-                writer.close()
+            try:
+                results[algorithm] = _train_single_agent(
+                    algorithm,
+                    X_train,
+                    y_train,
+                    X_test,
+                    y_test,
+                    config,
+                    output_dirs,
+                    writer=writer,
+                )
+            except torch.cuda.OutOfMemoryError:
+                logger.warning("%s OOM on GPU; falling back to CPU.", algorithm)
+                torch.cuda.empty_cache()
+                results[algorithm] = _train_single_agent(
+                    algorithm,
+                    X_train,
+                    y_train,
+                    X_test,
+                    y_test,
+                    config,
+                    output_dirs,
+                    writer=writer,
+                )
+            finally:
+                if writer is not None:
+                    writer.close()
 
-    from rl_evaluation import compare_models
-    from rl_visualization import (
-        plot_confusion_matrices,
-        plot_convergence_analysis,
-        plot_model_comparison,
-        plot_training_curves,
-    )
-
-    supervised_path = os.path.join(OUTPUT_DIR, "models", "model_comparison.csv")
-    if os.path.isfile(supervised_path):
-        import pandas as pd
-
-        supervised_results = pd.read_csv(supervised_path)
-        comparison_df = compare_models(supervised_results, results)
-        plot_model_comparison(
-            comparison_df,
-            os.path.join(output_dirs["plots"], "model_comparison.png"),
+        from rl_evaluation import compare_models
+        from rl_visualization import (
+            plot_confusion_matrices,
+            plot_convergence_analysis,
+            plot_model_comparison,
+            plot_training_curves,
         )
 
-    all_histories = {algo: res["history"] for algo, res in results.items()}
-    plot_convergence_analysis(
-        all_histories,
-        os.path.join(output_dirs["plots"], "convergence_comparison.png"),
-    )
+        supervised_path = os.path.join(OUTPUT_DIR, "models", "model_comparison.csv")
+        if os.path.isfile(supervised_path):
+            import pandas as pd
 
-    for algorithm, res in results.items():
-        plot_training_curves(res["history"], algorithm, output_dirs["plots"])
+            supervised_results = pd.read_csv(supervised_path)
+            comparison_df = compare_models(supervised_results, results)
+            plot_model_comparison(
+                comparison_df,
+                os.path.join(output_dirs["plots"], "model_comparison.png"),
+            )
 
-    plot_confusion_matrices(results, output_dirs["plots"])
-    return results
+        all_histories = {algo: res["history"] for algo, res in results.items()}
+        plot_convergence_analysis(
+            all_histories,
+            os.path.join(output_dirs["plots"], "convergence_comparison.png"),
+        )
+
+        for algorithm, res in results.items():
+            plot_training_curves(res["history"], algorithm, output_dirs["plots"])
+
+        plot_confusion_matrices(results, output_dirs["plots"])
+        return results
+    finally:
+        if file_handler is not None:
+            logging.getLogger().removeHandler(file_handler)
+            file_handler.close()

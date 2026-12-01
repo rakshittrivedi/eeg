@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `tests/test_integration_and_coverage.py`: Integration, smoke, and edge-case tests across EDA, visualizations, dataset/merge validation, RL utilities, PPO/A2C modes, benchmark runner, explainability runner, and `rl_train`.
 - `src/explainability.py` & `docs/EXPLAINABILITY.md`: Model-agnostic SHAP attribution, seeded permutation feature importance, and EEG channel importance (gradient saliency and occlusion sensitivity) with visualizations in `outputs/plots/explainability/`.
 - `tests/test_explainability.py`: Unit tests for SHAP, permutation importance, and EEG channel attribution.
 - `evaluation/` (`metrics.py`, `report.py`, `EVALUATION_REPORT_TEMPLATE.md`): Unified evaluation metrics (Accuracy, Balanced Accuracy, Precision, Recall, Specificity, F1, Confusion Matrix, ROC-AUC), confusion-matrix grids, ROC curve plots, and Markdown report generation.
@@ -29,6 +30,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Consolidated `build_mlp` and `polyak_update` checks into `tests/test_rl_agents.py`.
 
 ### Changed
+- Fixed `setup_rl_file_logger` and `train_rl_agents` in `src/rl_utils.py` and `src/rl_training.py` to close and detach the log `FileHandler` on completion, preventing Windows `PermissionError` file locks.
 - Refined `src/rl_environment.py` with shuffled training episodes, `bandit_mode`, configurable `reward_config` (`symmetric`, `clinical`, `balanced`), and shared training `scaler`/`medians` export for test evaluation.
 - Improved `DQNAgent` ($O(1)$ ring replay buffer, Polyak soft updates, `bandit_mode`, `predict_proba`), `PPOAgent` (removed `retain_graph=True`, gradient clipping, unbiased KL estimator, `predict_proba`), and `A3CAgent` (removed unused `SharedAdam` dead code, added `predict_proba`).
 - Fixed `src/rl_evaluation.py` to compute probability-based ROC-AUC, reuse training normalization statistics, and avoid infinite loops on prediction errors.

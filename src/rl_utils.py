@@ -307,13 +307,14 @@ def build_metadata(
     }
 
 
-def setup_rl_file_logger(log_path: str) -> None:
-    """Configure file handler for RL training logs (Requirement 13.1)."""
+def setup_rl_file_logger(log_path: str) -> Optional[logging.FileHandler]:
+    """Configure file handler for RL training logs and return it if newly attached."""
     os.makedirs(os.path.dirname(log_path) or ".", exist_ok=True)
     root = logging.getLogger()
+    abs_path = os.path.abspath(log_path)
     if not any(
         isinstance(h, logging.FileHandler)
-        and getattr(h, "baseFilename", "") == os.path.abspath(log_path)
+        and getattr(h, "baseFilename", "") == abs_path
         for h in root.handlers
     ):
         fh = logging.FileHandler(log_path, encoding="utf-8")
@@ -324,6 +325,8 @@ def setup_rl_file_logger(log_path: str) -> None:
             )
         )
         root.addHandler(fh)
+        return fh
+    return None
 
 
 def check_numerical_instability(metrics: Dict[str, float]) -> None:
