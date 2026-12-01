@@ -22,6 +22,7 @@ ignore = ["E501"]
 "src/experiment_manager.py" = ["E402"]
 "experiments/run_experiment.py" = ["E402"]
 "benchmark/run_benchmarks.py" = ["E402"]
+"evaluation/metrics.py" = ["E402"]
 "tests/*" = ["E402"]
 
 [tool.pytest.ini_options]

@@ -7,6 +7,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `evaluation/` (`metrics.py`, `report.py`, `EVALUATION_REPORT_TEMPLATE.md`): Unified evaluation metrics (Accuracy, Balanced Accuracy, Precision, Recall, Specificity, F1, Confusion Matrix, ROC-AUC), confusion-matrix grids, ROC curve plots, and Markdown report generation.
+- `tests/test_evaluation.py`: Unit tests for classification metrics, edge cases, plot generation, and report rendering.
 - `configs/` (`default_experiment.yaml`, `rl_clinical_reward.yaml`, `smoke_test.yaml`): YAML experiment configuration templates.
 - `src/experiment_manager.py` & `experiments/run_experiment.py`: Config-driven experiment orchestrator with deterministic seeding, frozen config snapshots, CSV scalar logging, TensorBoard tracking, and checkpointing.
 - `tests/test_experiment_management.py`: Config validation, tracker artifact, and end-to-end deterministic experiment tests.
