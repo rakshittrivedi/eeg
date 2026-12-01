@@ -1,0 +1,41 @@
+experiment_name: rl_clinical_asymmetric_reward
+seed: 42
+output_dir: experiments/runs
+
+dataset:
+  source: synthetic
+  n_subjects: 24
+  epochs_per_subject: 6
+  n_channels: 16
+  epoch_sec: 2.0
+  sfreq: 128.0
+  test_size: 0.25
+
+logging:
+  tensorboard: true
+  csv: true
+  checkpoint_freq: 10
+
+models:
+  classical:
+    - LogisticRegression
+  deep_eeg:
+    enabled: false
+    architectures: []
+    epochs: 5
+    batch_size: 16
+    learning_rate: 0.001
+  rl:
+    enabled: true
+    algorithms:
+      - DQN
+      - PPO
+      - A2C
+    num_episodes: 30
+    bandit_mode: true
+    reward_config:
+      mode: clinical
+      tp_reward: 1.0
+      tn_reward: 1.0
+      fp_penalty: -1.0
+      fn_penalty: -2.5

@@ -7,6 +7,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `configs/` (`default_experiment.yaml`, `rl_clinical_reward.yaml`, `smoke_test.yaml`): YAML experiment configuration templates.
+- `src/experiment_manager.py` & `experiments/run_experiment.py`: Config-driven experiment orchestrator with deterministic seeding, frozen config snapshots, CSV scalar logging, TensorBoard tracking, and checkpointing.
+- `tests/test_experiment_management.py`: Config validation, tracker artifact, and end-to-end deterministic experiment tests.
 - `src/models/eeg_baselines.py` & `src/models/__init__.py`: Implemented academic EEG deep learning baselines (`EEGNet`, `DeepConvNet`, `ShallowConvNet`) with deterministic PyTorch training and evaluation helpers.
 - `benchmark/synthetic_eeg.py` & `benchmark/run_benchmarks.py`: Reproducible subject-grouped benchmark runner comparing Deep EEG, Classical ML, and RL models.
 - `baseline_results/`: Observed synthetic benchmark comparison artifacts (`benchmark_metrics.csv`, `benchmark_summary.json`, `BENCHMARK_REPORT.md`).

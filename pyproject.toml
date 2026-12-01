@@ -19,6 +19,8 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "src/rl_train.py" = ["E402"]
+"src/experiment_manager.py" = ["E402"]
+"experiments/run_experiment.py" = ["E402"]
 "benchmark/run_benchmarks.py" = ["E402"]
 "tests/*" = ["E402"]
 
