@@ -1,0 +1,11 @@
+Model,Family,Accuracy,Precision,Recall,F1_Score,ROC_AUC,Training_Time_Sec,Dataset,Seed
+SVM,ClassicalML,1.0,1.0,1.0,1.0,1.0,0.004,Synthetic-SubjectGrouped,42
+LogisticRegression,ClassicalML,1.0,1.0,1.0,1.0,1.0,0.005,Synthetic-SubjectGrouped,42
+RidgeClassifier,ClassicalML,1.0,1.0,1.0,1.0,1.0,0.003,Synthetic-SubjectGrouped,42
+DQN,RL,1.0,1.0,1.0,1.0,1.0,5.749,Synthetic-SubjectGrouped,42
+PPO,RL,1.0,1.0,1.0,1.0,1.0,4.743,Synthetic-SubjectGrouped,42
+ShallowConvNet,DeepEEG,0.9444,0.8571,1.0,0.9231,1.0,1.741,Synthetic-SubjectGrouped,42
+A2C,RL,0.8333,0.6667,1.0,0.8,1.0,1.318,Synthetic-SubjectGrouped,42
+EEGNet,DeepEEG,0.7222,0.5455,1.0,0.7059,0.9132,1.016,Synthetic-SubjectGrouped,42
+DeepConvNet,DeepEEG,0.6667,0.5,1.0,0.6667,1.0,2.08,Synthetic-SubjectGrouped,42
+GradientBoosting,ClassicalML,0.6667,0.5,1.0,0.6667,0.875,0.06,Synthetic-SubjectGrouped,42

@@ -1,0 +1,130 @@
+{
+  "dataset": "Synthetic-SubjectGrouped",
+  "note": "Generated from benchmark/synthetic_eeg.py because raw clinical .bdf data is not included in the repo.",
+  "n_subjects": 24,
+  "train_epochs": 108,
+  "test_epochs": 36,
+  "seed": 42,
+  "results": [
+    {
+      "Model": "SVM",
+      "Family": "ClassicalML",
+      "Accuracy": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1_Score": 1.0,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 0.004,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "LogisticRegression",
+      "Family": "ClassicalML",
+      "Accuracy": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1_Score": 1.0,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 0.005,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "RidgeClassifier",
+      "Family": "ClassicalML",
+      "Accuracy": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1_Score": 1.0,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 0.003,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "DQN",
+      "Family": "RL",
+      "Accuracy": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1_Score": 1.0,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 5.749,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "PPO",
+      "Family": "RL",
+      "Accuracy": 1.0,
+      "Precision": 1.0,
+      "Recall": 1.0,
+      "F1_Score": 1.0,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 4.743,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "ShallowConvNet",
+      "Family": "DeepEEG",
+      "Accuracy": 0.9444,
+      "Precision": 0.8571,
+      "Recall": 1.0,
+      "F1_Score": 0.9231,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 1.741,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "A2C",
+      "Family": "RL",
+      "Accuracy": 0.8333,
+      "Precision": 0.6667,
+      "Recall": 1.0,
+      "F1_Score": 0.8,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 1.318,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "EEGNet",
+      "Family": "DeepEEG",
+      "Accuracy": 0.7222,
+      "Precision": 0.5455,
+      "Recall": 1.0,
+      "F1_Score": 0.7059,
+      "ROC_AUC": 0.9132,
+      "Training_Time_Sec": 1.016,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "DeepConvNet",
+      "Family": "DeepEEG",
+      "Accuracy": 0.6667,
+      "Precision": 0.5,
+      "Recall": 1.0,
+      "F1_Score": 0.6667,
+      "ROC_AUC": 1.0,
+      "Training_Time_Sec": 2.08,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    },
+    {
+      "Model": "GradientBoosting",
+      "Family": "ClassicalML",
+      "Accuracy": 0.6667,
+      "Precision": 0.5,
+      "Recall": 1.0,
+      "F1_Score": 0.6667,
+      "ROC_AUC": 0.875,
+      "Training_Time_Sec": 0.06,
+      "Dataset": "Synthetic-SubjectGrouped",
+      "Seed": 42
+    }
+  ]
+}

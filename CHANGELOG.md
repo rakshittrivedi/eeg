@@ -7,6 +7,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `src/models/eeg_baselines.py` & `src/models/__init__.py`: Implemented academic EEG deep learning baselines (`EEGNet`, `DeepConvNet`, `ShallowConvNet`) with deterministic PyTorch training and evaluation helpers.
+- `benchmark/synthetic_eeg.py` & `benchmark/run_benchmarks.py`: Reproducible subject-grouped benchmark runner comparing Deep EEG, Classical ML, and RL models.
+- `baseline_results/`: Observed synthetic benchmark comparison artifacts (`benchmark_metrics.csv`, `benchmark_summary.json`, `BENCHMARK_REPORT.md`).
+- `tests/test_eeg_baselines.py`: Architecture shape, validation, and smoke-training tests for `EEGNet`, `DeepConvNet`, and `ShallowConvNet`.
 - `src/rl_agents/a2c_agent.py`: Synchronous deterministic Advantage Actor-Critic (`A2CAgent`) with entropy regularization and checkpointing.
 - `docs/RL_DESIGN.md`: Scientific validation of MDP vs contextual bandit framing, state/action spaces, reward shaping, and agent refinements.
 - `src/validation.py`: Data integrity checks for MNE Raw signals, metadata bounds, spectral features, and label agreement across merged datasets.
