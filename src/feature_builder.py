@@ -1,280 +1,131 @@
+"""EEG preprocessing and spectral feature extraction from raw `.bdf` files."""
+
+from __future__ import annotations
+
+import logging
 import os
+
+import mne
 import numpy as np
 import pandas as pd
-import mne
 
-from config import (
-    RAW_DATA_DIR,
-    EEG_FEATURES_PATH
-)
+from config import BANDS, EEG_FEATURES_PATH, RAW_DATA_DIR
+
+logger = logging.getLogger(__name__)
 
 
-# -------------------------
-# EEG PREPROCESSING
-# -------------------------
-def preprocess(file_path):
-
-    raw = mne.io.read_raw_bdf(
-        file_path,
-        preload=True,
-        verbose=False
-    )
-
-    raw.filter(
-        l_freq=1,
-        h_freq=40,
-        verbose=False
-    )
-
-    raw.notch_filter(
-        freqs=50,
-        verbose=False
-    )
-
-    raw.set_eeg_reference(
-        "average",
-        verbose=False
-    )
-
+def preprocess(file_path: str) -> mne.io.BaseRaw:
+    """Load a `.bdf` EEG recording and apply bandpass, notch, and average reference."""
+    raw = mne.io.read_raw_bdf(file_path, preload=True, verbose=False)
+    raw.filter(l_freq=1, h_freq=40, verbose=False)
+    raw.notch_filter(freqs=50, verbose=False)
+    raw.set_eeg_reference("average", verbose=False)
     return raw
 
 
-# -------------------------
-# BAND POWER
-# -------------------------
-def bandpower(data, sf, band):
-
+def bandpower(data: np.ndarray, sf: float, band: tuple[float, float]) -> float:
+    """Compute mean FFT power within a frequency band."""
     low, high = band
-
-    freqs = np.fft.rfftfreq(
-        len(data),
-        d=1 / sf
-    )
-
-    psd = np.abs(
-        np.fft.rfft(data)
-    ) ** 2
-
-    idx = (
-        (freqs >= low)
-        &
-        (freqs <= high)
-    )
-
-    return np.mean(psd[idx])
+    freqs = np.fft.rfftfreq(len(data), d=1.0 / sf)
+    psd = np.abs(np.fft.rfft(data)) ** 2
+    idx = (freqs >= low) & (freqs <= high)
+    return float(np.mean(psd[idx])) if np.any(idx) else 0.0
 
 
-# -------------------------
-# FEATURE EXTRACTION
-# -------------------------
-# def extract_features(raw):
-
-#     data = raw.get_data()
-
-#     sf = raw.info["sfreq"]
-
-#     channel_features = []
-
-#     for channel in data:
-
-#         channel_features.append([
-
-#             bandpower(
-#                 channel,
-#                 sf,
-#                 (1, 4)
-#             ),
-
-#             bandpower(
-#                 channel,
-#                 sf,
-#                 (4, 8)
-#             ),
-
-#             bandpower(
-#                 channel,
-#                 sf,
-#                 (8, 12)
-#             ),
-
-#             bandpower(
-#                 channel,
-#                 sf,
-#                 (12, 30)
-#             )
-
-#         ])
-
-#     features = np.mean(
-#         channel_features,
-#         axis=0
-#     )
-
-#     return features
-
-
-def extract_features(raw):
-
+def extract_features(raw: mne.io.BaseRaw) -> np.ndarray:
+    """Extract 12 spectral-domain EEG features from a preprocessed Raw object."""
     data = raw.get_data()
-    sf = raw.info["sfreq"]
+    sf = float(raw.info["sfreq"])
 
-    channel_features = []
+    channel_features = np.array(
+        [
+            [
+                bandpower(channel, sf, BANDS["delta"]),
+                bandpower(channel, sf, BANDS["theta"]),
+                bandpower(channel, sf, BANDS["alpha"]),
+                bandpower(channel, sf, BANDS["beta"]),
+            ]
+            for channel in data
+        ],
+        dtype=float,
+    )
 
-    # -------------------------
-    # STEP 1: BAND POWER PER CHANNEL
-    # -------------------------
-    for channel in data:
-
-        channel_features.append([
-            bandpower(channel, sf, (1, 4)),   # delta
-            bandpower(channel, sf, (4, 8)),   # theta
-            bandpower(channel, sf, (8, 12)),  # alpha
-            bandpower(channel, sf, (12, 30))  # beta
-        ])
-
-    channel_features = np.array(channel_features)
-
-    # -------------------------
-    # STEP 2: AGGREGATE ACROSS CHANNELS
-    # -------------------------
     delta = channel_features[:, 0]
     theta = channel_features[:, 1]
     alpha = channel_features[:, 2]
-    beta  = channel_features[:, 3]
+    beta = channel_features[:, 3]
 
     eps = 1e-8
+    delta_mean = float(np.mean(delta))
+    theta_mean = float(np.mean(theta))
+    alpha_mean = float(np.mean(alpha))
+    beta_mean = float(np.mean(beta))
 
-    # -------------------------
-    # STEP 3: BUILD 12 FEATURES
-    # -------------------------
     features = [
-
-        # Base bands (4)
-        np.mean(delta),
-        np.mean(theta),
-        np.mean(alpha),
-        np.mean(beta),
-
-        # Band ratios (3)
-        np.mean(delta) / (np.mean(theta) + eps),
-        np.mean(alpha) / (np.mean(theta) + eps),
-        np.mean(beta) / (np.mean(alpha) + eps),
-
-        # Statistical features (5) across ALL bands
-        np.mean(channel_features),
-        np.std(channel_features),
-        np.var(channel_features),
-        np.max(channel_features),
-        np.min(channel_features),
+        delta_mean,
+        theta_mean,
+        alpha_mean,
+        beta_mean,
+        delta_mean / (theta_mean + eps),
+        alpha_mean / (theta_mean + eps),
+        beta_mean / (alpha_mean + eps),
+        float(np.mean(channel_features)),
+        float(np.std(channel_features)),
+        float(np.var(channel_features)),
+        float(np.max(channel_features)),
+        float(np.min(channel_features)),
     ]
+    return np.array(features, dtype=float)
 
-    return np.array(features)
-# -------------------------
-# BUILD EEG DATASET
-# -------------------------
-def build_dataset():
 
+def build_dataset(
+    raw_dir: str = RAW_DATA_DIR,
+    output_path: str = EEG_FEATURES_PATH,
+) -> pd.DataFrame:
+    """Walk `raw_dir` for `.bdf` recordings and export extracted features to CSV."""
     rows = []
 
-    for root, dirs, files in os.walk(
-        RAW_DATA_DIR
-    ):
-
-        for file in files:
-
+    for root, _dirs, files in os.walk(raw_dir):
+        for file in sorted(files):
             if not file.endswith(".bdf"):
                 continue
 
-            file_path = os.path.join(
-                root,
-                file
-            )
-
-            print(
-                f"Processing {file}"
-            )
+            file_path = os.path.join(root, file)
+            logger.info("Processing %s", file)
 
             try:
+                raw = preprocess(file_path)
+                features = extract_features(raw)
+                label = 1 if "sub-pd" in file.lower() else 0
 
-                raw = preprocess(
-                    file_path
+                rows.append(
+                    {
+                        "file": file,
+                        "delta": features[0],
+                        "theta": features[1],
+                        "alpha": features[2],
+                        "beta": features[3],
+                        "delta_theta_ratio": features[4],
+                        "alpha_theta_ratio": features[5],
+                        "beta_alpha_ratio": features[6],
+                        "mean": features[7],
+                        "std": features[8],
+                        "variance": features[9],
+                        "max": features[10],
+                        "min": features[11],
+                        "label": label,
+                    }
                 )
-
-                features = extract_features(
-                    raw
-                )
-
-                label = (
-                    1
-                    if "sub-pd"
-                    in file.lower()
-                    else 0
-                )
-
-                # rows.append({
-
-                #     "file": file,
-
-                #     "delta":
-                #     features[0],
-
-                #     "theta":
-                #     features[1],
-
-                #     "alpha":
-                #     features[2],
-
-                #     "beta":
-                #     features[3],
-
-                #     "label":
-                #     label
-                # })
-                rows.append({
-
-                "file": file,
-
-                "delta": features[0],
-                "theta": features[1],
-                "alpha": features[2],
-                "beta": features[3],
-
-                "delta_theta_ratio": features[4],
-                "alpha_theta_ratio": features[5],
-                "beta_alpha_ratio": features[6],
-
-                "mean": features[7],
-                "std": features[8],
-                "variance": features[9],
-                "max": features[10],
-                "min": features[11],
-
-                "label": label
-})
-            except Exception as e:
-
-                print(
-                    f"Failed: {file}"
-                )
-
-                print(e)
+            except Exception as exc:
+                logger.warning("Failed processing %s: %s", file, exc)
 
     df = pd.DataFrame(rows)
-
-    df.to_csv(
-        EEG_FEATURES_PATH,
-        index=False
-    )
-
-    print("\nSaved:")
-    print(
-        EEG_FEATURES_PATH
-    )
-
-    print(
-        f"Samples: {len(df)}"
-    )
+    os.makedirs(os.path.dirname(output_path) or ".", exist_ok=True)
+    df.to_csv(output_path, index=False)
+    logger.info("Saved %d EEG feature rows to %s", len(df), output_path)
+    return df
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     build_dataset()

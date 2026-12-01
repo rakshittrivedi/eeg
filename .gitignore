@@ -1,15 +1,16 @@
 # =====================================
 # PYTHON
 # =====================================
-
 __pycache__/
 *.py[cod]
 *$py.class
+*.egg-info/
+build/
+dist/
 
 # =====================================
 # VIRTUAL ENVIRONMENTS
 # =====================================
-
 venv/
 env/
 ENV/
@@ -18,30 +19,18 @@ ENV/
 # =====================================
 # JUPYTER
 # =====================================
-
 .ipynb_checkpoints/
+*.ipynb
 
 # =====================================
-# DATASETS
+# DATASETS & LARGE ARTIFACTS
 # =====================================
-
-data/raw/
-data/processed/
-
-# Keep folder structure if needed
+data/raw/*
+data/processed/*
 !data/raw/.gitkeep
 !data/processed/.gitkeep
 
-
-
-# Keep folder structure if needed
-!outputs/models/.gitkeep
-!outputs/plots/.gitkeep
-
-# =====================================
-# MODEL FILES
-# =====================================
-
+# Model weights / checkpoints
 *.pkl
 *.joblib
 *.h5
@@ -49,69 +38,42 @@ data/processed/
 *.pth
 *.onnx
 
-# =====================================
-# RL CHECKPOINT FILES
-# =====================================
-
-# Large RL checkpoint files (>10MB) — excluded per Requirement 15.5
-outputs/models/rl/*.pth
-
-# =====================================
-# REPORTS
-# =====================================
-
-*.csv
-*.xlsx
-*.xls
-*.json
+# Output artifacts (keep directory markers & tracked reports)
+outputs/models/**/*.pth
+outputs/models/**/*.pkl
+outputs/models/**/*.joblib
+outputs/logs/*.log
+outputs/tensorboard/**
+!outputs/models/.gitkeep
+!outputs/models/rl/.gitkeep
+!outputs/plots/.gitkeep
+!outputs/plots/rl/.gitkeep
+!outputs/logs/.gitkeep
+!outputs/tensorboard/rl/.gitkeep
 
 # =====================================
-# LOG FILES
+# LOGS & CACHE
 # =====================================
-
 *.log
+.pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.mne/
 
 # =====================================
-# OS FILES
+# OS & IDE FILES
 # =====================================
-
 .DS_Store
 Thumbs.db
 desktop.ini
-
-# =====================================
-# IDE
-# =====================================
-
 .vscode/
 .idea/
 
 # =====================================
-# TEST CACHE
-# =====================================
-
-.pytest_cache/
-.coverage
-htmlcov/
-
-# =====================================
-# BUILD
-# =====================================
-
-build/
-dist/
-*.egg-info/
-
-# =====================================
-# MNE CACHE
-# =====================================
-
-.mne/
-
-# =====================================
 # TEMP FILES
 # =====================================
-
 *.tmp
 *.temp
 *.bak

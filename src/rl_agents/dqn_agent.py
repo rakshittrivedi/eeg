@@ -99,7 +99,7 @@ class DQNAgent(RLAgent):
             return {}
 
         batch = self.replay_buffer.sample(self.batch_size)
-        states, actions, rewards, next_states, dones = zip(*batch)
+        states, actions, rewards, next_states, dones = zip(*batch, strict=True)
 
         states_t = torch.FloatTensor(np.array(states)).to(self.device)
         actions_t = torch.LongTensor(actions).to(self.device)

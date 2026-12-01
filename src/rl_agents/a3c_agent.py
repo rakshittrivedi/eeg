@@ -6,10 +6,8 @@ Requirements: 7.1–7.7
 
 from __future__ import annotations
 
-import copy
 import logging
 import multiprocessing as mp
-import threading
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np

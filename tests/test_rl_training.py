@@ -11,6 +11,8 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from config import RL_CONFIG
+from rl_agents.dqn_agent import DQNAgent
+from rl_environment import EEGEnvironment
 from rl_evaluation import analyze_convergence, compare_models, evaluate_rl_agent
 from rl_training import create_agent, train_rl_agents
 from rl_visualization import (
@@ -19,8 +21,6 @@ from rl_visualization import (
     plot_model_comparison,
     plot_training_curves,
 )
-from rl_agents.dqn_agent import DQNAgent
-from rl_environment import EEGEnvironment
 
 
 @pytest.fixture
@@ -180,7 +180,7 @@ def test_train_rl_agents_integration(toy_train_test, fast_rl_config):
                 X_train, y_train, X_test, y_test, fast_rl_config
             )
             assert set(results.keys()) == {"DQN", "PPO", "A3C"}
-            for algo, res in results.items():
+            for _algo, res in results.items():
                 assert os.path.isfile(res["model_path"])
                 assert "test_metrics" in res
         finally:

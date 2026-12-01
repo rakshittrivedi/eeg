@@ -1,7 +1,7 @@
 """Tests for RL configuration validation."""
 
-import sys
 import os
+import sys
 
 import pytest
 from hypothesis import given, settings
@@ -9,10 +9,9 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from rl_agent import RLAgent
+from config import RL_CONFIG
 from rl_agents.dqn_agent import DQNAgent
 from rl_utils import validate_gamma, validate_rl_config
-from config import RL_CONFIG
 
 
 class TestGammaValidation:

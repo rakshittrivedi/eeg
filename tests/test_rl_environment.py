@@ -10,7 +10,7 @@ from hypothesis import strategies as st
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from rl_environment import EEGEnvironment, _EPSILON
+from rl_environment import _EPSILON, EEGEnvironment
 from rl_utils import compute_band_ratios
 
 
@@ -93,9 +93,9 @@ class TestEnvironmentProcessing:
             EEGEnvironment(np.zeros(5), np.zeros(5))
 
     def test_empty_test_set_evaluation_error(self):
-        from rl_evaluation import evaluate_rl_agent
-        from rl_agents.dqn_agent import DQNAgent
         from config import RL_CONFIG
+        from rl_agents.dqn_agent import DQNAgent
+        from rl_evaluation import evaluate_rl_agent
 
         agent = DQNAgent(12, 2, RL_CONFIG["DQN"])
         with pytest.raises(ValueError, match="empty"):

@@ -9,16 +9,15 @@ from __future__ import annotations
 import logging
 import os
 import time
-import traceback
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 import numpy as np
 import torch
 
+from rl_agent import RLAgent
 from rl_agents.a3c_agent import A3CAgent
 from rl_agents.dqn_agent import DQNAgent
 from rl_agents.ppo_agent import PPOAgent
-from rl_agent import RLAgent
 from rl_environment import EEGEnvironment
 from rl_utils import (
     check_numerical_instability,

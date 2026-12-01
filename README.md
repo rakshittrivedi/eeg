@@ -73,7 +73,6 @@ This PoC does **not** claim RL is superior to supervised learning for this task 
                                                                     └──────────────────────┘
 ```
 
-![EEG Signal Flow Diagram](path/to/diagram.png)
 *Figure 1 — End-to-end signal flow from raw `.bdf` acquisition through preprocessing, feature encoding, RL decision-making, and evaluation.*
 
 ### 3.2 Stage Descriptions
@@ -97,7 +96,6 @@ Defined in `src/rl_environment.py::EEGEnvironment`, a `gymnasium.Env` subclass:
 - **Reward:** `+1.0` for a correct classification, `−1.0` for an incorrect one, issued at every step.
 - **Episode:** terminates once every sample in the current data split has been visited exactly once (one full pass = one episode).
 
-![RL Agent Training Loop](path/to/training_loop.png)
 *Figure 2 — The agent–environment interaction loop: `reset()` → `select_action()` → `env.step()` → `update()`, repeated until the episode terminates, then aggregated across `num_episodes`.*
 
 **(e) Policy Optimization**
@@ -112,7 +110,6 @@ Three algorithms, all built on a shared `RLAgent` abstract base class (`src/rl_a
 **(f) Evaluation**
 `src/rl_evaluation.py::evaluate_rl_agent()` runs a trained agent greedily (`explore=False`) over the held-out test split and computes accuracy, precision, recall, F1, ROC-AUC, and the confusion matrix — the same metric set used for the supervised baselines, enabling direct comparison.
 
-![Performance Comparison Graph](path/to/performance.png)
 *Figure 3 — Planned comparison of test-set accuracy, F1, and training time across the four supervised baselines and three RL agents.*
 
 ---
@@ -208,7 +205,6 @@ The pipeline is built to produce, once `RL_ENABLED = True` and a full run comple
 | Training curves & confusion matrices | `outputs/plots/rl/` | Per-agent diagnostics |
 | TensorBoard logs | `outputs/tensorboard/rl/` | Scalar tracking during training |
 
-![Performance Comparison Graph](path/to/performance.png)
 *Figure 4 — Template for the accuracy/F1/training-time comparison to be populated once `outputs/models/rl_vs_supervised_comparison.csv` is generated from an actual run.*
 
 ### 5.3 Research Questions Under Investigation

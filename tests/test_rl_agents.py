@@ -13,10 +13,10 @@ from hypothesis import strategies as st
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from config import RL_CONFIG
+from rl_agent import RLAgent, build_mlp, polyak_update
 from rl_agents.a3c_agent import A3CAgent
 from rl_agents.dqn_agent import DQNAgent
 from rl_agents.ppo_agent import PPOAgent
-from rl_agent import RLAgent
 from rl_environment import EEGEnvironment
 from rl_utils import compute_f1_episode_reward
 
@@ -156,3 +156,32 @@ class TestA3CIntegration:
         env = EEGEnvironment(X, y)
         history = agent.train(env, num_episodes=10)
         assert len(history["episode_rewards"]) >= 10
+
+
+class TestRLHelpers:
+    """Tests for build_mlp and polyak_update utilities."""
+
+    def test_build_mlp_layers_and_forward(self):
+        net = build_mlp(12, 2, [128, 64])
+        layers = list(net.children())
+        assert len(layers) == 5
+        assert isinstance(layers[0], torch.nn.Linear)
+        assert isinstance(layers[1], torch.nn.ReLU)
+        out = net(torch.randn(5, 12))
+        assert out.shape == (5, 2)
+
+        net_linear = build_mlp(8, 3, [])
+        assert len(list(net_linear.children())) == 1
+
+    def test_polyak_update(self):
+        target = build_mlp(4, 2, [8])
+        source = build_mlp(4, 2, [8])
+        before = [p.data.clone() for p in target.parameters()]
+        src = [p.data.clone() for p in source.parameters()]
+        polyak_update(target, source, tau=0.01)
+        for tp_new, tp_old, sp in zip(target.parameters(), before, src, strict=True):
+            expected = 0.01 * sp + 0.99 * tp_old
+            assert torch.allclose(tp_new.data, expected, atol=1e-6)
+        polyak_update(target, source, tau=1.0)
+        for tp, sp in zip(target.parameters(), source.parameters(), strict=True):
+            assert torch.allclose(tp.data, sp.data, atol=1e-6)

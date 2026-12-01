@@ -100,7 +100,7 @@ def polyak_update(
     """
     with torch.no_grad():
         for target_param, source_param in zip(
-            target_net.parameters(), source_net.parameters()
+            target_net.parameters(), source_net.parameters(), strict=True
         ):
             target_param.data.copy_(
                 tau * source_param.data + (1.0 - tau) * target_param.data

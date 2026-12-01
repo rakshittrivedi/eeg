@@ -16,7 +16,7 @@ from sklearn.model_selection import train_test_split
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from config import FINAL_DATASET_PATH, RL_CONFIG
+from config import FEATURES, FINAL_DATASET_PATH, RL_CONFIG
 from rl_training import train_rl_agents
 
 logging.basicConfig(
@@ -24,29 +24,6 @@ logging.basicConfig(
     format="%(asctime)s | %(levelname)s | %(message)s",
 )
 logger = logging.getLogger(__name__)
-
-FEATURES = [
-    "age",
-    "gender",
-    "hand",
-    "MMSE",
-    "NAART",
-    "disease_duration",
-    "rl_deficits",
-    "season",
-    "delta",
-    "theta",
-    "alpha",
-    "beta",
-    "delta_theta_ratio",
-    "alpha_theta_ratio",
-    "beta_alpha_ratio",
-    "mean",
-    "std",
-    "variance",
-    "max",
-    "min",
-]
 
 
 def load_train_test_split():
