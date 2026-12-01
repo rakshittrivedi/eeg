@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- `RESEARCH_READINESS_REPORT.md`: Honest thesis/publication readiness evaluation with rubric scores across code quality, reproducibility, research contribution, and maintainability.
 - `docs/ARCHITECTURE.md`, `docs/WORKFLOW.md`, `docs/EXPERIMENT_GUIDE.md`: System architecture Mermaid diagrams, workflow sequence diagrams, and experiment guides.
 - `tests/test_integration_and_coverage.py`: Integration, smoke, and edge-case tests across EDA, visualizations, dataset/merge validation, RL utilities, PPO/A2C modes, benchmark runner, explainability runner, and `rl_train`.
 - `src/explainability.py` & `docs/EXPLAINABILITY.md`: Model-agnostic SHAP attribution, seeded permutation feature importance, and EEG channel importance (gradient saliency and occlusion sensitivity) with visualizations in `outputs/plots/explainability/`.
