@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Consolidated `build_mlp` and `polyak_update` checks into `tests/test_rl_agents.py`.
 
 ### Changed
+- Enhanced `README.md` with research motivation, repository directory map, canonical 19-feature schema, embedded explainability plots, documentation table, and academic baseline references.
 - Updated `requirements.txt` with accurate minimum-compatible version bounds (`PyYAML`, `shap`, `pytest-cov`, `ruff`) and updated `Dockerfile` `PYTHONPATH` for `benchmark/` and `evaluation/` imports.
 - Completely rewrote `README.md` with architecture diagrams, installation, dataset guidance, experiment runner docs, verified synthetic benchmark results, citation, and acknowledgements.
 - Fixed `setup_rl_file_logger` and `train_rl_agents` in `src/rl_utils.py` and `src/rl_training.py` to close and detach the log `FileHandler` on completion, preventing Windows `PermissionError` file locks.
