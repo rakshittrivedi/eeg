@@ -61,7 +61,7 @@ RUN mkdir -p \
 
 # ── Python environment ────────────────────────────────────────────────────────
 # Add src/ to PYTHONPATH so all modules are importable without pip install
-ENV PYTHONPATH="/app/src"
+ENV PYTHONPATH="/app:/app/src"
 ENV PYTHONUNBUFFERED=1
 ENV PYTHONDONTWRITEBYTECODE=1
 # Use non-interactive matplotlib backend — no display needed in container

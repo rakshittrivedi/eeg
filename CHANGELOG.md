@@ -4,9 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-01
 
 ### Added
+- `FINAL_PROJECT_REPORT.md`: Complete end-to-end summary of work completed, commits, files added, tests, benchmarks, limitations, and future work.
 - `RESEARCH_READINESS_REPORT.md`: Honest thesis/publication readiness evaluation with rubric scores across code quality, reproducibility, research contribution, and maintainability.
 - `docs/ARCHITECTURE.md`, `docs/WORKFLOW.md`, `docs/EXPERIMENT_GUIDE.md`: System architecture Mermaid diagrams, workflow sequence diagrams, and experiment guides.
 - `tests/test_integration_and_coverage.py`: Integration, smoke, and edge-case tests across EDA, visualizations, dataset/merge validation, RL utilities, PPO/A2C modes, benchmark runner, explainability runner, and `rl_train`.
@@ -32,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Consolidated `build_mlp` and `polyak_update` checks into `tests/test_rl_agents.py`.
 
 ### Changed
+- Updated `requirements.txt` with accurate minimum-compatible version bounds (`PyYAML`, `shap`, `pytest-cov`, `ruff`) and updated `Dockerfile` `PYTHONPATH` for `benchmark/` and `evaluation/` imports.
 - Completely rewrote `README.md` with architecture diagrams, installation, dataset guidance, experiment runner docs, verified synthetic benchmark results, citation, and acknowledgements.
 - Fixed `setup_rl_file_logger` and `train_rl_agents` in `src/rl_utils.py` and `src/rl_training.py` to close and detach the log `FileHandler` on completion, preventing Windows `PermissionError` file locks.
 - Refined `src/rl_environment.py` with shuffled training episodes, `bandit_mode`, configurable `reward_config` (`symmetric`, `clinical`, `balanced`), and shared training `scaler`/`medians` export for test evaluation.
