@@ -31,13 +31,19 @@ for _dir in (
 ):
     os.makedirs(_dir, exist_ok=True)
 
+# EEG Signal Processing Settings
 SFREQ = 256
+L_FREQ = 1.0
+H_FREQ = 40.0
+NOTCH_FREQ = 50.0
+EPOCH_DURATION = 2.0
+BAD_CHANNEL_Z_THRESH = 4.0
 
 BANDS = {
-    "delta": (1, 4),
-    "theta": (4, 8),
-    "alpha": (8, 12),
-    "beta": (12, 30),
+    "delta": (1.0, 4.0),
+    "theta": (4.0, 8.0),
+    "alpha": (8.0, 12.0),
+    "beta": (12.0, 30.0),
 }
 
 LABEL_MAP = {
@@ -49,8 +55,7 @@ SEED = 42
 TEST_SIZE = 0.2
 MONTE_CARLO_RUNS = 20
 
-# Canonical 20-feature schema shared across supervised and RL pipelines
-FEATURES = [
+CLINICAL_FEATURES = [
     "age",
     "gender",
     "hand",
@@ -58,7 +63,9 @@ FEATURES = [
     "NAART",
     "disease_duration",
     "rl_deficits",
-    "season",
+]
+
+EEG_FEATURES = [
     "delta",
     "theta",
     "alpha",
@@ -72,6 +79,9 @@ FEATURES = [
     "max",
     "min",
 ]
+
+# Canonical 19-feature schema (artificial index-based `season` proxy excluded by default)
+FEATURES = CLINICAL_FEATURES + EEG_FEATURES
 
 RL_CONFIG = {
     "RL_ENABLED": False,

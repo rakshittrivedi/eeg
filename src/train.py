@@ -1,4 +1,4 @@
-"""Supervised baseline model training for PD vs HC EEG classification."""
+"""Leakage-free supervised baseline training for PD vs HC EEG classification."""
 
 from __future__ import annotations
 
@@ -10,8 +10,10 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import GradientBoostingClassifier
+from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression, RidgeClassifier
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
@@ -34,37 +36,52 @@ def resolve_label_column(df: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
+def build_supervised_models(seed: int = SEED) -> Dict[str, Pipeline]:
+    """Create leakage-free sklearn Pipelines (median imputer + standardizer + estimator)."""
+    estimators = {
+        "GradientBoosting": GradientBoostingClassifier(
+            n_estimators=100, learning_rate=0.05, max_depth=3, random_state=seed
+        ),
+        "SVM": SVC(kernel="linear", C=0.5, probability=True, random_state=seed),
+        "LogisticRegression": LogisticRegression(max_iter=1000, random_state=seed),
+        "RidgeClassifier": RidgeClassifier(random_state=seed),
+    }
+    return {
+        name: Pipeline(
+            [
+                ("imputer", SimpleImputer(strategy="median")),
+                ("scaler", StandardScaler()),
+                ("clf", est),
+            ]
+        )
+        for name, est in estimators.items()
+    }
+
+
 def train_models(
     X: np.ndarray,
     y: np.ndarray,
     models_dir: str = MODELS_DIR,
-) -> Dict[str, object]:
-    """Train classical supervised baselines and persist models and comparison CSV."""
+    seed: int = SEED,
+) -> Dict[str, Pipeline]:
+    """Train classical supervised pipelines without train/test leakage."""
     os.makedirs(models_dir, exist_ok=True)
     X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=TEST_SIZE, random_state=SEED, stratify=y
+        X, y, test_size=TEST_SIZE, random_state=seed, stratify=y
     )
 
-    models = {
-        "GradientBoosting": GradientBoostingClassifier(
-            n_estimators=100, learning_rate=0.05, max_depth=3, random_state=SEED
-        ),
-        "SVM": SVC(kernel="linear", C=0.5, probability=True, random_state=SEED),
-        "LogisticRegression": LogisticRegression(max_iter=1000, random_state=SEED),
-        "RidgeClassifier": RidgeClassifier(random_state=SEED),
-    }
-
+    models = build_supervised_models(seed=seed)
     results = []
-    trained: Dict[str, object] = {}
+    trained: Dict[str, Pipeline] = {}
 
-    for name, model in models.items():
+    for name, pipeline in models.items():
         logger.info("Training %s", name)
-        model.fit(X_train, y_train)
-        train_acc = float(model.score(X_train, y_train))
-        test_acc = float(model.score(X_test, y_test))
+        pipeline.fit(X_train, y_train)
+        train_acc = float(pipeline.score(X_train, y_train))
+        test_acc = float(pipeline.score(X_test, y_test))
 
-        joblib.dump(model, os.path.join(models_dir, f"{name}.pkl"))
-        trained[name] = model
+        joblib.dump(pipeline, os.path.join(models_dir, f"{name}.pkl"))
+        trained[name] = pipeline
         results.append(
             {
                 "Model": name,
@@ -84,12 +101,8 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     df = resolve_label_column(pd.read_csv(FINAL_DATASET_PATH))
     available = [c for c in FEATURES if c in df.columns]
-    X = df[available].fillna(0).values
-    y = df["label"].values
+    X = df[available].to_numpy(dtype=float)
+    y = df["label"].to_numpy(dtype=int)
 
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-    joblib.dump(scaler, os.path.join(MODELS_DIR, "scaler.pkl"))
-
-    train_models(X_scaled, y)
+    train_models(X, y)
     logger.info("Training complete.")

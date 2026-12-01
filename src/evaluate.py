@@ -1,4 +1,4 @@
-"""Monte Carlo cross-validation and model health auditing for supervised baselines."""
+"""Stratified Monte Carlo cross-validation and model health auditing."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ import logging
 import os
 from typing import Any, Dict, List, Optional, Tuple
 
-import joblib
 import numpy as np
 import pandas as pd
 from sklearn.base import clone
@@ -18,9 +17,10 @@ from sklearn.metrics import (
     recall_score,
     roc_auc_score,
 )
+from sklearn.model_selection import StratifiedShuffleSplit
 
-from config import FEATURES, FINAL_DATASET_PATH, MODELS_DIR, MONTE_CARLO_RUNS
-from train import resolve_label_column
+from config import FEATURES, FINAL_DATASET_PATH, MODELS_DIR, MONTE_CARLO_RUNS, SEED, TEST_SIZE
+from train import build_supervised_models, resolve_label_column
 
 logger = logging.getLogger(__name__)
 OUTPUT_DIR = MODELS_DIR
@@ -79,9 +79,14 @@ def monte_carlo(
     y: np.ndarray,
     runs: int = 20,
     output_dir: str = OUTPUT_DIR,
+    seed: int = SEED,
 ) -> pd.DataFrame:
-    """Evaluate models over repeated random 80/20 splits."""
+    """Evaluate models over reproducible stratified Monte Carlo splits."""
     os.makedirs(output_dir, exist_ok=True)
+    splitter = StratifiedShuffleSplit(
+        n_splits=runs, test_size=TEST_SIZE, random_state=seed
+    )
+    splits = list(splitter.split(X, y))
     results = []
 
     for name, model in models.items():
@@ -89,11 +94,7 @@ def monte_carlo(
         train_scores, test_scores = [], []
         precision_scores, recall_scores, f1_scores, auc_scores = [], [], [], []
 
-        for _ in range(runs):
-            idx = np.random.permutation(len(X))
-            split = int(0.8 * len(X))
-            train_idx, test_idx = idx[:split], idx[split:]
-
+        for train_idx, test_idx in splits:
             X_train, X_test = X[train_idx], X[test_idx]
             y_train, y_test = y[train_idx], y[test_idx]
 
@@ -109,12 +110,18 @@ def monte_carlo(
             recall_scores.append(recall_score(y_test, test_pred, zero_division=0))
             f1_scores.append(f1_score(y_test, test_pred, zero_division=0))
 
-            try:
-                probs = current_model.predict_proba(X_test)[:, 1]
-                if len(np.unique(y_test)) > 1:
-                    auc_scores.append(roc_auc_score(y_test, probs))
-            except Exception:
-                pass
+            if len(np.unique(y_test)) > 1:
+                try:
+                    if hasattr(current_model, "predict_proba"):
+                        scores = current_model.predict_proba(X_test)[:, 1]
+                    elif hasattr(current_model, "decision_function"):
+                        scores = current_model.decision_function(X_test)
+                    else:
+                        scores = None
+                    if scores is not None:
+                        auc_scores.append(roc_auc_score(y_test, scores))
+                except Exception:
+                    pass
 
         train_mean = float(np.mean(train_scores))
         test_mean = float(np.mean(test_scores))
@@ -163,17 +170,8 @@ if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
     df = resolve_label_column(pd.read_csv(FINAL_DATASET_PATH))
     available = [c for c in FEATURES if c in df.columns]
-    X = df[available].fillna(0).values
-    y = df["label"].values
+    X = df[available].to_numpy(dtype=float)
+    y = df["label"].to_numpy(dtype=int)
 
-    scaler = joblib.load(os.path.join(MODELS_DIR, "scaler.pkl"))
-    X = scaler.transform(X)
-
-    models = {}
-    for file in sorted(os.listdir(MODELS_DIR)):
-        if file.endswith(".pkl") and file != "scaler.pkl":
-            model_name = file.replace(".pkl", "")
-            models[model_name] = joblib.load(os.path.join(MODELS_DIR, file))
-
-    logger.info("Loaded %d models for evaluation", len(models))
-    monte_carlo(models, X, y, runs=MONTE_CARLO_RUNS)
+    models = build_supervised_models(seed=SEED)
+    monte_carlo(models, X, y, runs=MONTE_CARLO_RUNS, seed=SEED)
